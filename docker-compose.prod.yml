@@ -1,0 +1,53 @@
+# WO-GATEWAY -- untuk Eno/DTI. 3 service, SATU-SATUNYA yang publish port adalah `gateway`
+# (satu port keluar, permintaan Eno 29/8). Dua image aplikasi TIDAK dibangun ulang di sini --
+# hanya DIPAKAI (pull dari registry). TLS diterminasi LB DTI DI DEPAN gateway ini (bukan di
+# sini) -- gateway menerima http polos dari LB, meneruskan header X-Forwarded-Proto milik LB
+# apa adanya (lihat conf/default.conf, map $fwd_proto).
+services:
+  gateway:
+    image: docker-registry.unand.ac.id:8888/unand-gateway:v1
+    container_name: unand-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8090}:80"
+    depends_on:
+      - app-sdgs
+      - app-global
+
+  app-sdgs:
+    image: docker-registry.unand.ac.id:8888/sdgs-center:v1
+    container_name: app-sdgs
+    restart: unless-stopped
+    environment:
+      DB_HOST: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./sdgs/.env:/var/www/html/.env:ro
+      - sdgs-storage-data:/var/www/html/storage
+    # TANPA ports -- hanya gateway yang publish ke host; app-sdgs dijangkau gateway lewat
+    # jaringan compose internal (nama service = nama host, "app-sdgs" -- cocok proxy_pass
+    # di conf/default.conf).
+
+  app-global:
+    image: docker-registry.unand.ac.id:8888/global-unand:v1
+    container_name: app-global
+    restart: unless-stopped
+    environment:
+      DB_HOST: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./global/.env:/var/www/html/.env:ro
+      - global-storage-data:/var/www/html/storage
+      - global-thumbnail-data:/var/www/html/public/thumbnail
+      - global-dokumen-data:/var/www/html/public/dokumen
+      - global-images-data:/var/www/html/public/images
+    # TANPA ports -- sama seperti app-sdgs.
+
+volumes:
+  sdgs-storage-data:
+  global-storage-data:
+  global-thumbnail-data:
+  global-dokumen-data:
+  global-images-data:

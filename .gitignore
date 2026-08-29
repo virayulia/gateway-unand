@@ -1,0 +1,6 @@
+sdgs/.env
+global/.env
+.env
+.env.*
+!.env.example
+sdgs_dump_scratch.sql

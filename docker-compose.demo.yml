@@ -1,0 +1,61 @@
+# WO-GATEWAY -- untuk VM Dev (10.250.30.73). Beda dari docker-compose.prod.yml: menumpang
+# jaringan + MySQL container dev YANG SUDAH ADA (dari docker-compose.yml lama sdgs-center,
+# ADR #37) -- BUKAN host.docker.internal. Menggantikan demo lama sdgs-demo/global-demo
+# (dimatikan Ardi saat gelar demo baru, di luar cakupan file ini).
+#
+# *** VERIFIKASI nama jaringan sebelum `docker compose up` di VM: ***
+#   docker network ls | grep sdgsnet
+# Nama di bawah (sdgs-center_sdgsnet) adalah NAMA DEFAULT compose utk project "sdgs-center"
+# + network "sdgsnet" (docker-compose.yml lama, root repo sdgs-center) -- ganti nilai
+# `name:` di bagian networks: bila ternyata berbeda di VM.
+services:
+  gateway:
+    image: docker-registry.unand.ac.id:8888/unand-gateway:v1
+    container_name: unand-gateway-demo
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    networks:
+      - sdgsnet
+    depends_on:
+      - app-sdgs
+      - app-global
+
+  app-sdgs:
+    image: docker-registry.unand.ac.id:8888/sdgs-center:v1
+    container_name: app-sdgs-demo
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+    networks:
+      - sdgsnet
+    volumes:
+      - ./sdgs/.env:/var/www/html/.env:ro
+      - sdgs-storage-data-demo:/var/www/html/storage
+
+  app-global:
+    image: docker-registry.unand.ac.id:8888/global-unand:v1
+    container_name: app-global-demo
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+    networks:
+      - sdgsnet
+    volumes:
+      - ./global/.env:/var/www/html/.env:ro
+      - global-storage-data-demo:/var/www/html/storage
+      - global-thumbnail-data-demo:/var/www/html/public/thumbnail
+      - global-dokumen-data-demo:/var/www/html/public/dokumen
+      - global-images-data-demo:/var/www/html/public/images
+
+networks:
+  sdgsnet:
+    external: true
+    name: sdgs-center_sdgsnet
+
+volumes:
+  sdgs-storage-data-demo:
+  global-storage-data-demo:
+  global-thumbnail-data-demo:
+  global-dokumen-data-demo:
+  global-images-data-demo:
