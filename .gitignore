@@ -4,3 +4,4 @@ global/.env
 .env.*
 !.env.example
 sdgs_dump_scratch.sql
+assets-sdgs.tar.gz

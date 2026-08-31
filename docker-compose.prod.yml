@@ -25,6 +25,11 @@ services:
     volumes:
       - ./sdgs/.env:/var/www/html/.env:ro
       - sdgs-storage-data:/var/www/html/storage
+      # Temuan produksi 29/8: upload CMS (thumbnail berita dst.) disimpan sdgs-center di
+      # public/assets, BUKAN storage/ -- kelalaian compose sebelumnya (volume ini absen).
+      # WAJIB volume, atau semua upload CMS hilang tiap kali container diganti. Seed awal
+      # dari assets-sdgs.tar.gz -- lihat PUSH-REGISTRY-GATEWAY.md.
+      - sdgs-assets-data:/var/www/html/public/assets
     # TANPA ports -- hanya gateway yang publish ke host; app-sdgs dijangkau gateway lewat
     # jaringan compose internal (nama service = nama host, "app-sdgs" -- cocok proxy_pass
     # di conf/default.conf).
@@ -47,6 +52,7 @@ services:
 
 volumes:
   sdgs-storage-data:
+  sdgs-assets-data:
   global-storage-data:
   global-thumbnail-data:
   global-dokumen-data:

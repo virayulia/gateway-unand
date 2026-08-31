@@ -24,6 +24,10 @@ docker compose -f docker-compose.prod.yml logs -f   # pastikan bersih, lalu Ctrl
 Port keluar default `8090` (host) — ganti dengan env `GATEWAY_PORT` bila DTI minta port lain:
 `GATEWAY_PORT=9000 docker compose -f docker-compose.prod.yml up -d`.
 
+**WAJIB sekali di awal deploy** — seed volume `sdgs-assets-data` (upload CMS sdgs-center,
+mis. thumbnail berita) dari `assets-sdgs.tar.gz`, lihat prosedur di PUSH-REGISTRY-GATEWAY.md
+§"Seed volume assets sdgs-center". Tanpa ini, upload CMS lama tidak muncul sampai diseed.
+
 **Demo (VM Dev 10.250.30.73, menumpang jaringan+MySQL dev yang sudah ada):**
 ```bash
 cd gateway-unand
@@ -33,6 +37,7 @@ docker compose -f docker-compose.demo.yml up -d
 ```
 Port tetap `8090`. Menggantikan demo lama `sdgs-demo`/`global-demo` di VM — Ardi yang
 mematikan stack lama saat gelar demo baru ini (tidak dilakukan otomatis oleh compose ini).
+Seed `sdgs-assets-data-demo` juga berlaku di sini — sama, lihat PUSH-REGISTRY-GATEWAY.md.
 
 ## Catatan untuk Eno / DTI
 

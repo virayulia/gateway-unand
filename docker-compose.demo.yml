@@ -32,6 +32,10 @@ services:
     volumes:
       - ./sdgs/.env:/var/www/html/.env:ro
       - sdgs-storage-data-demo:/var/www/html/storage
+      # Temuan produksi 29/8: upload CMS (thumbnail berita dst.) di public/assets -- WAJIB
+      # volume, sama seperti docker-compose.prod.yml. Seed dari assets-sdgs.tar.gz, lihat
+      # PUSH-REGISTRY-GATEWAY.md.
+      - sdgs-assets-data-demo:/var/www/html/public/assets
 
   app-global:
     image: docker-registry.unand.ac.id:8888/global-unand:v1
@@ -55,6 +59,7 @@ networks:
 
 volumes:
   sdgs-storage-data-demo:
+  sdgs-assets-data-demo:
   global-storage-data-demo:
   global-thumbnail-data-demo:
   global-dokumen-data-demo:

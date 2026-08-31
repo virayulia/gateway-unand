@@ -46,6 +46,40 @@ docker compose -f docker-compose.prod.yml up -d      # server DTI (produksi)
 docker compose -f docker-compose.demo.yml up -d      # menumpang jaringan+MySQL dev yang ada
 ```
 
+## 5. Seed volume assets sdgs-center (WAJIB sekali di awal deploy)
+
+Temuan produksi 29/8: sdgs-center menyimpan upload CMS (thumbnail berita dst.) di
+`public/assets` — volume `sdgs-assets-data` (prod) / `sdgs-assets-data-demo` (demo) baru
+ditambahkan compose ini untuk itu (kelalaian compose sebelumnya). Volume baru = **kosong**
+saat pertama `up` — wajib diisi dari `assets-sdgs.tar.gz` (disiapkan Ardi/DTI dari server
+produksi lama — **belum ada berkasnya di sesi ini**, jangan ditebak/dibuat isinya). Tidak
+perlu image apa pun dibangun ulang — ekstrak langsung ke volume lewat container sekali-pakai:
+
+```bash
+# Nama volume asli DIPREFIKS nama folder compose project -- verifikasi dulu, JANGAN tebak:
+docker volume ls | grep sdgs-assets-data
+# Bila project dijalankan dari folder bernama persis "gateway-unand" (default git clone),
+# namanya:  gateway-unand_sdgs-assets-data       (prod)
+#           gateway-unand_sdgs-assets-data-demo  (demo)
+
+# assets-sdgs.tar.gz ditaruh di folder gateway-unand/ (working dir compose) di VM, lalu:
+docker run --rm \
+  -v gateway-unand_sdgs-assets-data:/target \
+  -v "$(pwd)":/backup:ro \
+  alpine sh -c "tar xzf /backup/assets-sdgs.tar.gz -C /target"
+# ganti nama volume sesuai hasil `docker volume ls` bila project name berbeda,
+# atau tambah suffix -demo utk docker-compose.demo.yml.
+
+# Verifikasi isi (harus ADA file, bukan direktori kosong):
+docker run --rm -v gateway-unand_sdgs-assets-data:/check alpine ls -la /check | head -20
+```
+
+Tidak perlu restart `app-sdgs` — volume named Docker adalah direktori host biasa; konten yang
+ditambahkan lewat container sekali-pakai di atas langsung terlihat oleh container yang sedang
+jalan, tanpa restart. `alpine` di atas murni alat ekstraksi sekali-pakai (image publik
+generik) — BUKAN salah satu dari 3 image yang dilarang dibangun ulang (gateway/sdgs-center/
+global-unand); tidak ada image aplikasi yang disentuh oleh langkah ini.
+
 **WAJIB info manual ke DTI/Eno setelah push** — produksi tidak dapat notifikasi otomatis
 dari registry.
 
@@ -78,6 +112,14 @@ dan digest layer, tidak ada yg cocok dgn pola manapun. Kedua image TIDAK disentu
 ulang sama sekali sesi ini (satu-satunya jaminan yang bisa saya pastikan langsung); mohon
 Ardi konfirmasi ulang nilai `2dc4927f`/`f97fbf15` berasal dari mana — kemungkinan dicatat
 dari proses/mesin lain (mis. pasca-push nanti, atau build percobaan terpisah).
+
+**Volume `sdgs-assets-data` (patch 29/8, temuan produksi)** — WO-GATEWAY awal hanya memberi
+`sdgs-storage-data` (Laravel `storage/`) untuk app-sdgs; luput bahwa sdgs-center juga
+menyimpan upload CMS (thumbnail berita dst.) langsung di `public/assets`, path terpisah yang
+tidak tercakup `storage/`. Tanpa volume ini, upload CMS hilang tiap kali container app-sdgs
+diganti (redeploy/update image). Ditambahkan di kedua compose (`docker-compose.prod.yml` /
+`.demo.yml`), TIDAK mengubah image sdgs-center sama sekali — murni penambahan mount volume.
+Perlu diseed sekali dari `assets-sdgs.tar.gz` sebelum go-live, lihat §5 di atas.
 
 ---
 
