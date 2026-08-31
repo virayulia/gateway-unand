@@ -121,6 +121,18 @@ diganti (redeploy/update image). Ditambahkan di kedua compose (`docker-compose.p
 `.demo.yml`), TIDAK mengubah image sdgs-center sama sekali — murni penambahan mount volume.
 Perlu diseed sekali dari `assets-sdgs.tar.gz` sebelum go-live, lihat §5 di atas.
 
+**Prefix statis tambahan (WO-GATEWAY-STATIC, temuan verifikasi visual demo 31/8)** — selain
+`/sub-sdgs` dan `/assets/`, halaman SDGs juga mereferensikan `/gambar/`, `/vendor/`,
+`/document/`, `/download/`, `/file/` di ROOT (bukan berprefix `/sub-sdgs`) — kelimanya kini
+diarahkan ke `app-sdgs`, header sama persis dengan `/assets/`. Basis: perbandingan isi
+`sdgs-center/public/` vs `global-unand`'s public/ — satu-satunya nama folder yang beririsan
+adalah `images`, dan **`/images/` SENGAJA TIDAK dialihkan** — berkas yang dipakai SDGs
+(icon_sdgs.png, Branding International UNAND.png) juga ada di `global/public/images` dan
+terbukti tampil normal lewat `app-global`; mengalihkannya berisiko 404 sebaliknya untuk
+halaman global yang memang minta ke sana. Diverifikasi via metode dummy-backend MARKER yang
+sama seperti `/assets/`: kelima prefix baru terbukti ke app-sdgs, dan 4 kasus regresi
+(`/`, `/sub-sdgs`, `/assets/`, `/images/`) tetap benar setelah perubahan.
+
 ---
 
 ## Bukti uji lokal (WO-GATEWAY, dijalankan Cowork 29/8)

@@ -4,7 +4,12 @@
 
 Satu container `gateway` (nginx) menerima SEMUA trafik di satu port publik, lalu meneruskan
 berdasar path: `/sub-sdgs/*` → container `app-sdgs` (SDGs Center), path lain (`/*`) →
-container `app-global` (situs induk global.unand.ac.id). Kedua aplikasi TETAP dua image dan
+container `app-global` (situs induk global.unand.ac.id). Beberapa prefix statis ROOT yang
+dipakai halaman SDGs (`/assets/`, `/gambar/`, `/vendor/`, `/document/`, `/download/`,
+`/file/`) juga diarahkan ke `app-sdgs` — bukan Laravel routing, murni berkas statis di
+`public/` app-sdgs yang direferensikan tanpa prefix `/sub-sdgs` (lihat komentar di
+`conf/default.conf`). Satu prefix yang SENGAJA tidak dialihkan: `/images/` — dipakai kedua
+aplikasi, tetap ke `app-global` (lihat catatan di conf). Kedua aplikasi TETAP dua image dan
 dua container terpisah (arsitektur yang sudah disetujui Eno) — gateway ini murni jalur masuk
 bersama, bukan penggabungan aplikasi. TLS diterminasi oleh load balancer DTI di depan gateway;
 gateway sendiri hanya bicara HTTP polos ke dalam, dan meneruskan header `X-Forwarded-Proto`
