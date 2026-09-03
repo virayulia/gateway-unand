@@ -26,7 +26,7 @@ literal (Eno pakai kredensialnya sendiri).
 
 | # | Berkas | Byte | Sumber (laptop dev) |
 |---|---|---:|---|
-| 1 | `global-unand-v2.tar` | 1.631.107.072 | `%TEMP%\global-unand-v2.tar` |
+| 1 | `global-unand-v2.tar` | 1.631.150.592 | `%TEMP%\global-unand-v2.tar` |
 | 2 | `sdgs-center-v2.tar` | 342.176.256 | `%TEMP%\sdgs-center-v2.tar` |
 | 3 | `sdgs_20260827_SIAP-IMPORT.sql.gz` | 143.796 | `Deployment\Perbaikan Deployment September\` |
 | 4 | `global_2024_20260827.sql.gz` | 18.217.584 | `Deployment\Perbaikan Deployment September\` |
@@ -106,6 +106,13 @@ byte persis; kalau ragu pakai `ls -l` tanpa `-h` untuk byte eksak).
 ---
 
 ## §3. (c) VM — docker load, tag, push, verifikasi registry
+
+**WO-SEPT-LAYER (3 Sep, susulan)**: percobaan push `global-unand:v2` SEBELUMNYA gagal HTTP
+500 berulang — registry DTI py batas ukuran per-layer (~371–765 MB). Tar di §1 SUDAH
+dibangun ulang dengan layer `COPY`/`RUN` dipecah (tak ada lagi > 300 MB kecuali 1 layer
+bawaan base image `php:8.2-apache`, 366 MB, di luar kendali kita tapi di bawah 371 MB yang
+sudah pernah lolos) — isi/perilaku aplikasi tidak berubah, push seharusnya lolos sekarang.
+Detail lengkap: `PUSH-REGISTRY-GLOBAL.md` bagian "Batas ukuran per-layer registry DTI".
 
 ```bash
 cd /tmp/sept-deploy
