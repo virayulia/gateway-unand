@@ -22,11 +22,15 @@ services:
       - app-global
 
   app-sdgs:
-    image: docker-registry.unand.ac.id:8888/sdgs-center:v1
+    image: docker-registry.unand.ac.id:8888/sdgs-center:v2
     container_name: app-sdgs-demo
     restart: unless-stopped
     environment:
       DB_HOST: db
+      # WO-SEPT-DEPLOY (WO-SEPT-BERITA-2): koneksi KEDUA read-only ke DB global (tabel
+      # `news`) -- container MySQL demo SAMA (`db`), dipaksa di sini persis sama alasan
+      # DB_HOST sendiri (lihat sdgs/.env.example).
+      DB_GLOBAL_HOST: db
     networks:
       - sdgsnet
     volumes:
@@ -38,19 +42,47 @@ services:
       - sdgs-assets-data-demo:/var/www/html/public/assets
 
   app-global:
-    image: docker-registry.unand.ac.id:8888/global-unand:v1
+    image: docker-registry.unand.ac.id:8888/global-unand:v2
     container_name: app-global-demo
     restart: unless-stopped
     environment:
+      # DB_HOST proses-lebar (bukan per-app) -- berlaku otomatis utk KELIMA app Laravel di
+      # container ini (induk + 4 sub), sama seperti app-sdgs. Var yg BEDA per-app
+      # (DB_DATABASE/APP_KEY/APP_URL) TIDAK di sini -- itu dari 5 .env bind-mount terpisah
+      # di bawah.
       DB_HOST: db
     networks:
       - sdgsnet
     volumes:
-      - ./global/.env:/var/www/html/.env:ro
       - global-storage-data-demo:/var/www/html/storage
       - global-thumbnail-data-demo:/var/www/html/public/thumbnail
       - global-dokumen-data-demo:/var/www/html/public/dokumen
       - global-images-data-demo:/var/www/html/public/images
+
+      # WO-SEPT-DEPLOY (WO-SEPT-GLOBAL): 5 app Laravel independen 1 container -- induk +
+      # 4 sub, tiap .env BERBEDA (DB_DATABASE/APP_KEY/APP_URL beda), makanya bind-mount
+      # per-app, bukan satu .env/env_file bersama.
+      - ./global/global.env:/var/www/html/.env:ro
+      - ./global/sub-wcu.env:/var/www/html/sub-wcu/.env:ro
+      - ./global/sub-kerjasama.env:/var/www/html/sub-kerjasama/.env:ro
+      - ./global/sub-alumni.env:/var/www/html/sub-alumni/.env:ro
+      - ./global/sub-inovasi.env:/var/www/html/sub-inovasi/.env:ro
+
+      - wcu-document-data-demo:/var/www/html/sub-wcu/public/document
+      - wcu-download-data-demo:/var/www/html/sub-wcu/public/download
+      - wcu-file-data-demo:/var/www/html/sub-wcu/public/file
+      - wcu-gambar-data-demo:/var/www/html/sub-wcu/public/gambar
+      - wcu-images-data-demo:/var/www/html/sub-wcu/public/images
+
+      - kerjasama-document-data-demo:/var/www/html/sub-kerjasama/public/document
+      - kerjasama-download-data-demo:/var/www/html/sub-kerjasama/public/download
+      - kerjasama-file-data-demo:/var/www/html/sub-kerjasama/public/file
+      - kerjasama-gambar-data-demo:/var/www/html/sub-kerjasama/public/gambar
+      - kerjasama-images-data-demo:/var/www/html/sub-kerjasama/public/images
+
+      - alumni-upload-data-demo:/var/www/html/sub-alumni/public/upload
+
+      - inovasi-images-data-demo:/var/www/html/sub-inovasi/public/images
 
 networks:
   sdgsnet:
@@ -64,3 +96,15 @@ volumes:
   global-thumbnail-data-demo:
   global-dokumen-data-demo:
   global-images-data-demo:
+  wcu-document-data-demo:
+  wcu-download-data-demo:
+  wcu-file-data-demo:
+  wcu-gambar-data-demo:
+  wcu-images-data-demo:
+  kerjasama-document-data-demo:
+  kerjasama-download-data-demo:
+  kerjasama-file-data-demo:
+  kerjasama-gambar-data-demo:
+  kerjasama-images-data-demo:
+  alumni-upload-data-demo:
+  inovasi-images-data-demo:

@@ -1,7 +1,13 @@
 sdgs/.env
 global/.env
+global/global.env
+global/sub-*.env
 .env
 .env.*
 !.env.example
 sdgs_dump_scratch.sql
 assets-sdgs.tar.gz
+
+# WO-SEPT-DEPLOY: paket handoff demo (5+1 .env berkredensial literal + 2 compose) --
+# TIDAK PERNAH di-commit, murni siap-scp lokal.
+/handover-sept/

@@ -15,11 +15,15 @@ services:
       - app-global
 
   app-sdgs:
-    image: docker-registry.unand.ac.id:8888/sdgs-center:v1
+    image: docker-registry.unand.ac.id:8888/sdgs-center:v2
     container_name: app-sdgs
     restart: unless-stopped
     environment:
       DB_HOST: host.docker.internal
+      # WO-SEPT-DEPLOY (WO-SEPT-BERITA-2): koneksi KEDUA read-only ke DB global (tabel
+      # `news`) -- server MySQL SAMA dgn DB_HOST di atas, dipaksa di sini persis sama alasan
+      # DB_HOST sendiri (lihat sdgs/.env.example).
+      DB_GLOBAL_HOST: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -35,19 +39,51 @@ services:
     # di conf/default.conf).
 
   app-global:
-    image: docker-registry.unand.ac.id:8888/global-unand:v1
+    image: docker-registry.unand.ac.id:8888/global-unand:v2
     container_name: app-global
     restart: unless-stopped
     environment:
+      # DB_HOST proses-lebar (bukan per-app) -- berlaku otomatis utk KELIMA app Laravel di
+      # container ini (induk + 4 sub), sama seperti app-sdgs. Var yg BEDA per-app
+      # (DB_DATABASE/APP_KEY/APP_URL) TIDAK di sini -- itu dari 5 .env bind-mount terpisah
+      # di bawah (lihat catatan besar docker-compose.yml repo global-unand kenapa bukan
+      # env_file bersama).
       DB_HOST: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./global/.env:/var/www/html/.env:ro
       - global-storage-data:/var/www/html/storage
       - global-thumbnail-data:/var/www/html/public/thumbnail
       - global-dokumen-data:/var/www/html/public/dokumen
       - global-images-data:/var/www/html/public/images
+
+      # WO-SEPT-DEPLOY (WO-SEPT-GLOBAL): 5 app Laravel independen 1 container -- induk +
+      # 4 sub, tiap .env BERBEDA (DB_DATABASE/APP_KEY/APP_URL beda), makanya bind-mount
+      # per-app, bukan satu .env/env_file bersama.
+      - ./global/global.env:/var/www/html/.env:ro
+      - ./global/sub-wcu.env:/var/www/html/sub-wcu/.env:ro
+      - ./global/sub-kerjasama.env:/var/www/html/sub-kerjasama/.env:ro
+      - ./global/sub-alumni.env:/var/www/html/sub-alumni/.env:ro
+      - ./global/sub-inovasi.env:/var/www/html/sub-inovasi/.env:ro
+
+      # Volume upload per sub (konten admin, harus selamat dari redeploy image) -- path &
+      # nama identik dgn docker-compose.yml repo global-unand (deploy/project-dev), hanya
+      # dipindah ke sini krn image dipakai (bukan dibangun) oleh gateway.
+      - wcu-document-data:/var/www/html/sub-wcu/public/document
+      - wcu-download-data:/var/www/html/sub-wcu/public/download
+      - wcu-file-data:/var/www/html/sub-wcu/public/file
+      - wcu-gambar-data:/var/www/html/sub-wcu/public/gambar
+      - wcu-images-data:/var/www/html/sub-wcu/public/images
+
+      - kerjasama-document-data:/var/www/html/sub-kerjasama/public/document
+      - kerjasama-download-data:/var/www/html/sub-kerjasama/public/download
+      - kerjasama-file-data:/var/www/html/sub-kerjasama/public/file
+      - kerjasama-gambar-data:/var/www/html/sub-kerjasama/public/gambar
+      - kerjasama-images-data:/var/www/html/sub-kerjasama/public/images
+
+      - alumni-upload-data:/var/www/html/sub-alumni/public/upload
+
+      - inovasi-images-data:/var/www/html/sub-inovasi/public/images
     # TANPA ports -- sama seperti app-sdgs.
 
 volumes:
@@ -57,3 +93,15 @@ volumes:
   global-thumbnail-data:
   global-dokumen-data:
   global-images-data:
+  wcu-document-data:
+  wcu-download-data:
+  wcu-file-data:
+  wcu-gambar-data:
+  wcu-images-data:
+  kerjasama-document-data:
+  kerjasama-download-data:
+  kerjasama-file-data:
+  kerjasama-gambar-data:
+  kerjasama-images-data:
+  alumni-upload-data:
+  inovasi-images-data:
