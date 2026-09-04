@@ -19,6 +19,12 @@ literal (Eno pakai kredensialnya sendiri).
   aman — sdgs-center tak mewarisi data terenkripsi lama).
 - Ganti `$VM` (§1) sesuai user+IP SSH VM Dev yang Ardi pakai — satu-satunya nilai yang
   genuinely tidak diketahui dari sesi kerja ini (SSH milik Ardi).
+- **§4.4 (WO-SEPT-DB-2, 4 Sep) py DUA jalur — cek dulu, jangan asumsikan.** `sdgs` di VM
+  demo DAN produksi Eno **SUDAH ADA** (migrations lengkap + data pengembangan nyata),
+  kemungkinan besar §4.4a yang berlaku (skrip baru `sdgs_after_import_existing.sql`), BUKAN
+  §4.4b (`seed_migrations_pre_alter.sql`, jalur lama, hanya utk DB benar2 kosong). Salah
+  pilih jalur = migration `add_performance_indexes` bisa gagal "Duplicate key name" pada
+  tabel pengembangan yang tak seharusnya disentuh.
 
 ---
 
@@ -35,18 +41,25 @@ literal (Eno pakai kredensialnya sendiri).
 | 7 | `alumni_20260902.sql.gz` | 21.729.817 | `Deployment\Perbaikan Deployment September\` |
 | 8 | `inovasi_20260902.sql.gz` | 40.277 | `Deployment\Perbaikan Deployment September\` |
 | 9 | `seed_migrations_pre_alter.sql` | 2.079 | `Deployment\Perbaikan Deployment September\` |
-| 10 | `sdgs/.env` (demo) | 816 | `gateway-unand\handover-sept\sdgs\.env` |
-| 11 | `global/global.env` (demo) | 929 | `gateway-unand\handover-sept\global\global.env` |
-| 12 | `global/sub-wcu.env` (demo) | 780 | `gateway-unand\handover-sept\global\sub-wcu.env` |
-| 13 | `global/sub-kerjasama.env` (demo) | 818 | `gateway-unand\handover-sept\global\sub-kerjasama.env` |
-| 14 | `global/sub-alumni.env` (demo) | 1.250 | `gateway-unand\handover-sept\global\sub-alumni.env` |
-| 15 | `global/sub-inovasi.env` (demo) | 802 | `gateway-unand\handover-sept\global\sub-inovasi.env` |
-| 16 | `docker-compose.prod.yml` | 4.806 | `gateway-unand\docker-compose.prod.yml` |
-| 17 | `docker-compose.demo.yml` | 4.495 | `gateway-unand\docker-compose.demo.yml` |
+| 10 | `sdgs_after_import_existing.sql` | 5.418 | `Deployment\Perbaikan Deployment September\` |
+| 11 | `sdgs/.env` (demo) | 816 | `gateway-unand\handover-sept\sdgs\.env` |
+| 12 | `global/global.env` (demo) | 929 | `gateway-unand\handover-sept\global\global.env` |
+| 13 | `global/sub-wcu.env` (demo) | 780 | `gateway-unand\handover-sept\global\sub-wcu.env` |
+| 14 | `global/sub-kerjasama.env` (demo) | 818 | `gateway-unand\handover-sept\global\sub-kerjasama.env` |
+| 15 | `global/sub-alumni.env` (demo) | 1.250 | `gateway-unand\handover-sept\global\sub-alumni.env` |
+| 16 | `global/sub-inovasi.env` (demo) | 802 | `gateway-unand\handover-sept\global\sub-inovasi.env` |
+| 17 | `docker-compose.prod.yml` | 4.806 | `gateway-unand\docker-compose.prod.yml` |
+| 18 | `docker-compose.demo.yml` | 4.495 | `gateway-unand\docker-compose.demo.yml` |
 
 Total transfer ≈ **2,02 GB** (didominasi 2 tar image, #1+#2 = 99,3% dari total).
-`docker-compose.prod.yml` (#16) disertakan dalam paket yang sama untuk kenyamanan Eno §6 —
-Bagian A (Ardi/demo) hanya memakai #17.
+`docker-compose.prod.yml` (#17) disertakan dalam paket yang sama untuk kenyamanan Eno §6 —
+Bagian A (Ardi/demo) hanya memakai #18.
+
+**WO-SEPT-DB-2 (4 Sep, susulan)**: `sdgs_after_import_existing.sql` (#10) BARU, WAJIB —
+database `sdgs` di VM demo DAN produksi Eno **SUDAH ADA** (migrations lengkap + puluhan tabel
+pengembangan berisi data nyata), BUKAN kosong seperti diasumsikan §4.4 versi sebelumnya.
+`seed_migrations_pre_alter.sql` (#9) TETAP disertakan hanya untuk skenario cadangan "DB
+kosong" (lihat §4.4 di bawah) — TIDAK dipakai pada langkah yang sesungguhnya berlaku di sini.
 
 ---
 
@@ -69,6 +82,7 @@ scp `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\alumni_20260902.sql.gz" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\inovasi_20260902.sql.gz" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\seed_migrations_pre_alter.sql" `
+  "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\sdgs_after_import_existing.sql" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\gateway-unand\docker-compose.demo.yml" `
   "$VM`:/tmp/sept-deploy/"
 
@@ -95,7 +109,7 @@ cd /tmp/sept-deploy
 ls -lh global-unand-v2.tar sdgs-center-v2.tar \
        sdgs_20260827_SIAP-IMPORT.sql.gz global_2024_20260827.sql.gz \
        wcu_20260902.sql.gz kerjasama_20260902.sql.gz alumni_20260902.sql.gz inovasi_20260902.sql.gz \
-       seed_migrations_pre_alter.sql docker-compose.demo.yml \
+       seed_migrations_pre_alter.sql sdgs_after_import_existing.sql docker-compose.demo.yml \
        sdgs/.env global/global.env global/sub-wcu.env global/sub-kerjasama.env \
        global/sub-alumni.env global/sub-inovasi.env
 ```
@@ -218,11 +232,85 @@ mysql -h sdgs-test-mysql -u alumni_app -p'alumni_app_pass' alumni < alumni_20260
 mysql -h sdgs-test-mysql -u inovasi_app -p'inovasi_app_pass' inovasi < inovasi_20260902.sql
 ```
 
-### §4.4 sdgs — urutan KHUSUS: import → seed migrations → migrate
+### §4.4 sdgs — DUA skenario, PILIH SATU sesuai keadaan `sdgs` di server tujuan
 
-**JANGAN urutkan ulang / lewati langkah seed migrations** — `migrations` kosong memicu
-fast-path Laravel "load stored schema" yang MENGHAPUS data yang baru diimpor (bukti empiris
-gladi resik WO-SEPT-DB, lihat `RUNBOOK-DB-SEPTEMBER.md` §1).
+**WO-SEPT-DB-2 (4 Sep, susulan penting):** §4.4 versi sebelumnya (single-path
+import→seed-migrations→migrate) DIUJI hanya thd DB **kosong** (gladi resik WO-SEPT-DB). VM
+demo DAN produksi Eno TERNYATA py `sdgs` yang **SUDAH ADA** — tabel `migrations` LENGKAP
+(semua migrasi tercatat sudah jalan) + puluhan tabel pengembangan berisi data nyata (student
+data, evidence, dst). Prosedur DB-kosong akan SALAH di sana: `CREATE TABLE migrations` gagal
+(sudah ada) atau, kalau dilewati, `migrations` tetap mencatat 2 migration legacy "sudah
+jalan" padahal SIAP-IMPORT baru saja mengembalikan `tb_news`/`tb_statistic` ke bentuk SEBELUM
+keduanya diterapkan — `migrate` biasa TIDAK akan menyentuhnya lagi (bukan pending),
+AUTO_INCREMENT & index hilang diam-diam.
+
+**Cek dulu, lalu pilih:**
+
+```bash
+mysql -h sdgs-test-mysql -uroot -p -e "SELECT COUNT(*) FROM sdgs.migrations;"
+```
+
+Hasil **> 0** → §4.4a (DB sudah ada — **inilah kasus VM demo & produksi Eno, kemungkinan besar
+ini yang berlaku**). Hasil **error "table doesn't exist" / 0** → §4.4b (DB kosong — jalur
+lama, hanya cadangan/referensi, kemungkinan besar TIDAK berlaku di sini).
+
+#### §4.4a — DB SUDAH ADA (berlaku untuk demo & produksi Eno)
+
+Import SIAP-IMPORT (reset 15 tabel legacy) lalu **skrip idempoten** yang menerapkan ULANG
+hanya 2 perbaikan yang hilang akibat reset itu (AUTO_INCREMENT `tb_news.news_id` +
+index `tb_news_ispublish_index`/`tb_statistic_date_index`) — TANPA menyentuh tabel
+`migrations` maupun tabel pengembangan sama sekali:
+
+```bash
+mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < sdgs_20260827_SIAP-IMPORT.sql
+mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < sdgs_after_import_existing.sql
+```
+
+**Kenapa skrip SQL langsung, bukan "hapus baris `migrations` lalu `migrate` ulang"** (opsi
+lain yang dipertimbangkan WO ini): migration `add_performance_indexes` yang mencakup
+`tb_news_ispublish_index` JUGA mengindeks `activities`/`community_services` (2 tabel
+pengembangan, TIDAK direset SIAP-IMPORT, indexnya SUDAH ada) — replay penuh migration itu
+GAGAL "Duplicate key name" pada keduanya (ditemukan LANGSUNG lewat uji replika sesi ini,
+bukan diasumsikan). `sdgs_after_import_existing.sql` mengurus FK `news_sdg_news_id_foreign`
+(dilepas-pasang ulang, pola sama migration aslinya, MySQL menolak MODIFY kolom berFK) dan
+idempoten penuh (aman dijalankan ulang / thd DB yang kebetulan sudah benar — diverifikasi 2x
+run berturut, tanpa error, tanpa FK/index dobel). Detail & bukti uji lengkap: komentar di
+kepala berkas `sdgs_after_import_existing.sql` dan laporan sesi WO-SEPT-DB-2.
+
+`php artisan migrate --force` dijalankan setelahnya sbg **bukti bersih** (bukan langkah yang
+menerapkan perbaikan — itu sudah selesai di atas) — harus keluar persis `Nothing to migrate.`
+Kalau ada migration LAIN yang genuinely pending (di luar 2 yang sudah ditangani), migrate akan
+menerapkannya secara normal di sini juga.
+
+```bash
+docker run --rm --network sdgs-center_sdgsnet \
+  --entrypoint php \
+  -v /tmp/sept-deploy/sdgs/.env:/var/www/html/.env:ro \
+  docker-registry.unand.ac.id:8888/sdgs-center:v2 \
+  artisan migrate --force
+```
+
+(Lihat catatan `--entrypoint php` WAJIB di bawah — sama untuk kedua skenario.)
+
+Verifikasi cepat (jalankan SEBELUM & SESUDAH utk buktikan tabel pengembangan tak tersentuh):
+
+```bash
+mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs -e "
+SELECT 'tb_news' t, COUNT(*) c FROM tb_news
+UNION ALL SELECT 'student_data', COUNT(*) FROM student_data
+UNION ALL SELECT 'evidences', COUNT(*) FROM evidences
+UNION ALL SELECT 'users', COUNT(*) FROM users"
+mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs -e "SHOW CREATE TABLE tb_news\G" | grep -i "AUTO_INCREMENT\|ispublish_index"
+```
+
+Harus: `tb_news` 7 baris + `AUTO_INCREMENT` + `tb_news_ispublish_index` ada; `student_data`/
+`evidences`/`users` = angka SAMA PERSIS dgn sebelum §4.4a dijalankan (baris tabel
+pengembangan TIDAK BOLEH berubah sama sekali).
+
+#### §4.4b — DB kosong (cadangan/referensi — kemungkinan besar TIDAK berlaku di sini)
+
+Hanya relevan bila §4.4's cek di atas menunjukkan `migrations` benar2 belum ada/kosong (mis.
+instalasi baru dari nol yang belum pernah di-migrate sama sekali):
 
 ```bash
 mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < sdgs_20260827_SIAP-IMPORT.sql
@@ -238,36 +326,26 @@ SQL
 mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < seed_migrations_pre_alter.sql
 ```
 
-`php artisan migrate --force` dijalankan lewat **container sekali-pakai** (`docker run --rm`,
-BUKAN `docker exec` ke container compose yang mungkin belum/masih image v1 tergantung urutan
-§5) — memastikan migration jalan dengan kode v2 (termasuk fix `create_news_tags_table`
-WO-SEPT-DB) terlepas dari kapan `docker compose up` di §5 benar2 dieksekusi.
+**JANGAN urutkan ulang / lewati langkah seed migrations** — `migrations` kosong memicu
+fast-path Laravel "load stored schema" yang MENGHAPUS data yang baru diimpor (bukti empiris
+gladi resik WO-SEPT-DB, lihat `RUNBOOK-DB-SEPTEMBER.md` §1). Lanjutkan dgn `php artisan
+migrate --force` (perintah sama seperti §4.4a di bawah) — di sini migrate BENAR-BENAR
+menerapkan migration (bukan sekadar bukti bersih), termasuk seluruh riwayat sejak 2019 hingga
+fix `create_news_tags_table` WO-SEPT-DB.
 
-**Penting — `--entrypoint php` WAJIB, bukan sekadar menambahkan argumen:** ENTRYPOINT image
-ini (`src/entrypoint.sh`) HARDCODE `exec supervisord` di baris terakhirnya (TIDAK
-`exec "$@"`) — argumen apa pun yang ditambahkan setelah nama image (`php artisan migrate
---force` polos tanpa `--entrypoint`) akan **DIABAIKAN DIAM-DIAM**, container tetap boot
-supervisord+apache penuh seolah command biasa, migrate TIDAK PERNAH benar2 jalan (diverifikasi
-langsung dari isi `entrypoint.sh`, bukan diasumsikan). `--entrypoint php` melewati skrip itu
-sepenuhnya. Aman TANPA mount volume `storage-data` (sengaja tidak dipasang di sini) karena
-skeleton `storage/framework/cache/data` bawaan image (dibuat saat `docker build`, lihat
-Dockerfile) tetap utuh selama tidak ada volume yang menimpanya:
+---
 
-```bash
-docker run --rm --network sdgs-center_sdgsnet \
-  --entrypoint php \
-  -v /tmp/sept-deploy/sdgs/.env:/var/www/html/.env:ro \
-  docker-registry.unand.ac.id:8888/sdgs-center:v2 \
-  artisan migrate --force
-```
-
-Verifikasi cepat:
-
-```bash
-mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs -e "SELECT COUNT(*) FROM tb_news; SHOW CREATE TABLE tb_news\G" | grep -i "AUTO_INCREMENT\|count"
-```
-
-Harus: `tb_news` 7 baris + `AUTO_INCREMENT` ada di `SHOW CREATE TABLE`.
+**Penting — `--entrypoint php` WAJIB (berlaku §4.4a maupun §4.4b), bukan sekadar menambahkan
+argumen:** ENTRYPOINT image ini (`src/entrypoint.sh`) HARDCODE `exec supervisord` di baris
+terakhirnya (TIDAK `exec "$@"`) — argumen apa pun yang ditambahkan setelah nama image (`php
+artisan migrate --force` polos tanpa `--entrypoint`) akan **DIABAIKAN DIAM-DIAM**, container
+tetap boot supervisord+apache penuh seolah command biasa, migrate TIDAK PERNAH benar2 jalan
+(diverifikasi langsung dari isi `entrypoint.sh`, bukan diasumsikan). `--entrypoint php`
+melewati skrip itu sepenuhnya. `docker run --rm` (BUKAN `docker exec` ke container compose
+yang mungkin belum/masih image v1 tergantung urutan §5) memastikan migration jalan dengan
+kode v2 terlepas dari kapan `docker compose up` di §5 benar2 dieksekusi. Aman TANPA mount
+volume `storage-data` (sengaja tidak dipasang) karena skeleton `storage/framework/cache/data`
+bawaan image (dibuat saat `docker build`) tetap utuh selama tidak ada volume yang menimpanya.
 
 ---
 
@@ -347,9 +425,14 @@ Langkah:
    menyentuh apa pun.
 3. **GRANT SELECT** user sdgs produksi pada database global produksi (pola sama §4.2, ganti
    nama user/DB sesuai skema produksi DTI).
-4. Import 6 dump (pola sama §4.3–§4.4, urutan sdgs: import → seed migrations
-   `seed_migrations_pre_alter.sql` → migrate via `docker run --rm` sekali-pakai seperti §4.4
-   — BUKAN docker exec ke container yang sedang jalan).
+4. Import 6 dump (pola sama §4.3–§4.4). **`sdgs` produksi HAMPIR PASTI "DB sudah ada"**
+   (§4.4a) — cek dulu (`SELECT COUNT(*) FROM sdgs.migrations` thd kredensial produksi Eno
+   sendiri): kalau > 0, pakai §4.4a (SIAP-IMPORT →
+   `sdgs_after_import_existing.sql`, **BUKAN** `seed_migrations_pre_alter.sql` — berkas itu
+   §4.4b, cadangan DB-kosong yang kemungkinan besar TIDAK berlaku di server produksi yang
+   sudah lama jalan). `php artisan migrate --force` via `docker run --rm` sekali-pakai
+   (**BUKAN** docker exec ke container yang sedang jalan) baik §4.4a (bukti bersih, harus
+   `Nothing to migrate.`) maupun §4.4b (menerapkan migration sungguhan).
 5. Taruh `docker-compose.prod.yml` + `sdgs/.env` + `global/*.env` (5 berkas, APP_KEY produksi
    lama terisi) di lokasi kerja Eno di server, `docker compose -f docker-compose.prod.yml up
    -d --force-recreate`.
