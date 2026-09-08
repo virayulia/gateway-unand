@@ -1,8 +1,10 @@
 # RUNBOOK-DEPLOY-SEPTEMBER — satu siklus deploy trilogi September (WO-SEPT-DEPLOY)
 
 Menggabungkan hasil WO-SEPT-GLOBAL (`global-unand:v2`, 5 app 1 container), WO-SEPT-BERITA-2
-(`sdgs-center:v2`, baca berita dari DB global), dan WO-SEPT-DB (6 database siap-import) jadi
-**satu** siklus deploy. Gateway (`unand-gateway`) **TIDAK berubah** — tetap `:v1`, tidak perlu
+(`sdgs-center:v2`→`v3`, baca berita dari DB global), WO-SEPT-DB (6 database siap-import),
+WO-SEPT-DB-2 (prosedur "DB sudah ada"), WO-SEPT-LAYER (layer image dipecah), dan
+WO-SEPT-FIX-VIRA (5 temuan produksi 8 Sep — target `sdgs-center:v3`) jadi **satu** siklus
+deploy. Gateway (`unand-gateway`) **TIDAK berubah** — tetap `:v1`, tidak perlu
 di-load/push/tag ulang di sini (sudah ada di VM sejak WO-GATEWAY).
 
 Dua audiens dokumen ini: **Bagian A** (§1–§5) untuk Ardi di **VM Dev demo (10.250.30.73)**;
@@ -33,7 +35,7 @@ literal (Eno pakai kredensialnya sendiri).
 | # | Berkas | Byte | Sumber (laptop dev) |
 |---|---|---:|---|
 | 1 | `global-unand-v2.tar` | 1.631.150.592 | `%TEMP%\global-unand-v2.tar` |
-| 2 | `sdgs-center-v2.tar` | 342.176.256 | `%TEMP%\sdgs-center-v2.tar` |
+| 2 | `sdgs-center-v3.tar` | 342.193.152 | `%TEMP%\sdgs-center-v3.tar` |
 | 3 | `sdgs_20260827_SIAP-IMPORT.sql.gz` | 143.796 | `Deployment\Perbaikan Deployment September\` |
 | 4 | `global_2024_20260827.sql.gz` | 18.217.584 | `Deployment\Perbaikan Deployment September\` |
 | 5 | `wcu_20260902.sql.gz` | 315.923 | `Deployment\Perbaikan Deployment September\` |
@@ -42,18 +44,25 @@ literal (Eno pakai kredensialnya sendiri).
 | 8 | `inovasi_20260902.sql.gz` | 40.277 | `Deployment\Perbaikan Deployment September\` |
 | 9 | `seed_migrations_pre_alter.sql` | 2.079 | `Deployment\Perbaikan Deployment September\` |
 | 10 | `sdgs_after_import_existing.sql` | 5.418 | `Deployment\Perbaikan Deployment September\` |
-| 11 | `sdgs/.env` (demo) | 816 | `gateway-unand\handover-sept\sdgs\.env` |
-| 12 | `global/global.env` (demo) | 929 | `gateway-unand\handover-sept\global\global.env` |
-| 13 | `global/sub-wcu.env` (demo) | 780 | `gateway-unand\handover-sept\global\sub-wcu.env` |
-| 14 | `global/sub-kerjasama.env` (demo) | 818 | `gateway-unand\handover-sept\global\sub-kerjasama.env` |
-| 15 | `global/sub-alumni.env` (demo) | 1.250 | `gateway-unand\handover-sept\global\sub-alumni.env` |
-| 16 | `global/sub-inovasi.env` (demo) | 802 | `gateway-unand\handover-sept\global\sub-inovasi.env` |
-| 17 | `docker-compose.prod.yml` | 4.806 | `gateway-unand\docker-compose.prod.yml` |
-| 18 | `docker-compose.demo.yml` | 4.495 | `gateway-unand\docker-compose.demo.yml` |
+| 11 | `sdgs_after_import_data.sql` | 3.454 | `Deployment\Perbaikan Deployment September\` |
+| 12 | `sdgs/.env` (demo) | 816 | `gateway-unand\handover-sept\sdgs\.env` |
+| 13 | `global/global.env` (demo) | 929 | `gateway-unand\handover-sept\global\global.env` |
+| 14 | `global/sub-wcu.env` (demo) | 780 | `gateway-unand\handover-sept\global\sub-wcu.env` |
+| 15 | `global/sub-kerjasama.env` (demo) | 818 | `gateway-unand\handover-sept\global\sub-kerjasama.env` |
+| 16 | `global/sub-alumni.env` (demo) | 1.250 | `gateway-unand\handover-sept\global\sub-alumni.env` |
+| 17 | `global/sub-inovasi.env` (demo) | 802 | `gateway-unand\handover-sept\global\sub-inovasi.env` |
+| 18 | `docker-compose.prod.yml` | 4.806 | `gateway-unand\docker-compose.prod.yml` |
+| 19 | `docker-compose.demo.yml` | 4.495 | `gateway-unand\docker-compose.demo.yml` |
 
 Total transfer ≈ **2,02 GB** (didominasi 2 tar image, #1+#2 = 99,3% dari total).
-`docker-compose.prod.yml` (#17) disertakan dalam paket yang sama untuk kenyamanan Eno §6 —
-Bagian A (Ardi/demo) hanya memakai #18.
+`docker-compose.prod.yml` (#18) disertakan dalam paket yang sama untuk kenyamanan Eno §6 —
+Bagian A (Ardi/demo) hanya memakai #19.
+
+**WO-SEPT-FIX-VIRA (#3, 8 Sep, susulan)**: `sdgs_after_import_data.sql` (#11) BARU, WAJIB —
+dijalankan SETELAH `sdgs_after_import_existing.sql` (§4.4a). Memulihkan 1 baris `tb_navbar`
+("Dashboard SDGs") yang hilang akibat reset SIAP-IMPORT (menu dashboard hilang dari situs
+publik pasca-penyegaran DB, temuan Vira). Audit sistematis 15 tabel legacy (data, bukan
+skema) tidak menemukan baris lain yang perlu dipulihkan — lihat komentar kepala berkas.
 
 **WO-SEPT-DB-2 (4 Sep, susulan)**: `sdgs_after_import_existing.sql` (#10) BARU, WAJIB —
 database `sdgs` di VM demo DAN produksi Eno **SUDAH ADA** (migrations lengkap + puluhan tabel
@@ -74,7 +83,7 @@ ssh $VM "mkdir -p /tmp/sept-deploy/sdgs /tmp/sept-deploy/global"
 
 scp `
   "$env:TEMP\global-unand-v2.tar" `
-  "$env:TEMP\sdgs-center-v2.tar" `
+  "$env:TEMP\sdgs-center-v3.tar" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\sdgs_20260827_SIAP-IMPORT.sql.gz" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\global_2024_20260827.sql.gz" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\wcu_20260902.sql.gz" `
@@ -83,6 +92,7 @@ scp `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\inovasi_20260902.sql.gz" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\seed_migrations_pre_alter.sql" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\sdgs_after_import_existing.sql" `
+  "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\sdgs_after_import_data.sql" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\gateway-unand\docker-compose.demo.yml" `
   "$VM`:/tmp/sept-deploy/"
 
@@ -106,10 +116,11 @@ terputus (terutama 2 tar besar, #1/#2).
 ```bash
 ssh $VM   # atau langsung di sesi VM yang sudah terbuka
 cd /tmp/sept-deploy
-ls -lh global-unand-v2.tar sdgs-center-v2.tar \
+ls -lh global-unand-v2.tar sdgs-center-v3.tar \
        sdgs_20260827_SIAP-IMPORT.sql.gz global_2024_20260827.sql.gz \
        wcu_20260902.sql.gz kerjasama_20260902.sql.gz alumni_20260902.sql.gz inovasi_20260902.sql.gz \
-       seed_migrations_pre_alter.sql sdgs_after_import_existing.sql docker-compose.demo.yml \
+       seed_migrations_pre_alter.sql sdgs_after_import_existing.sql sdgs_after_import_data.sql \
+       docker-compose.demo.yml \
        sdgs/.env global/global.env global/sub-wcu.env global/sub-kerjasama.env \
        global/sub-alumni.env global/sub-inovasi.env
 ```
@@ -132,10 +143,10 @@ Detail lengkap: `PUSH-REGISTRY-GLOBAL.md` bagian "Batas ukuran per-layer registr
 cd /tmp/sept-deploy
 
 docker load -i global-unand-v2.tar
-docker load -i sdgs-center-v2.tar
+docker load -i sdgs-center-v3.tar
 ```
 
-**Catatan tag — VERIFIKASI, jangan asumsikan simetris:** `sdgs-center-v2.tar` sudah berisi
+**Catatan tag — VERIFIKASI, jangan asumsikan simetris:** `sdgs-center-v3.tar` sudah berisi
 KEDUA tag registry (`:v2` DAN `:latest`, dibangun sekaligus 1 `docker build`) — cukup
 diverifikasi, TANPA `docker tag` tambahan. `global-unand-v2.tar` HANYA berisi tag bare
 `global-unand:v2` — WAJIB di-tag ulang ke nama registry dulu.
@@ -149,7 +160,7 @@ docker tag global-unand:v2 docker-registry.unand.ac.id:8888/global-unand:latest
 
 docker push docker-registry.unand.ac.id:8888/global-unand:v2
 docker push docker-registry.unand.ac.id:8888/global-unand:latest
-docker push docker-registry.unand.ac.id:8888/sdgs-center:v2
+docker push docker-registry.unand.ac.id:8888/sdgs-center:v3
 docker push docker-registry.unand.ac.id:8888/sdgs-center:latest
 ```
 
@@ -256,14 +267,14 @@ lama, hanya cadangan/referensi, kemungkinan besar TIDAK berlaku di sini).
 
 #### §4.4a — DB SUDAH ADA (berlaku untuk demo & produksi Eno)
 
-Import SIAP-IMPORT (reset 15 tabel legacy) lalu **skrip idempoten** yang menerapkan ULANG
-hanya 2 perbaikan yang hilang akibat reset itu (AUTO_INCREMENT `tb_news.news_id` +
-index `tb_news_ispublish_index`/`tb_statistic_date_index`) — TANPA menyentuh tabel
-`migrations` maupun tabel pengembangan sama sekali:
+Import SIAP-IMPORT (reset 15 tabel legacy) lalu **dua skrip idempoten** yang menerapkan ULANG
+apa yang hilang akibat reset itu — TANPA menyentuh tabel `migrations` maupun tabel
+pengembangan sama sekali:
 
 ```bash
 mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < sdgs_20260827_SIAP-IMPORT.sql
 mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < sdgs_after_import_existing.sql
+mysql -h sdgs-test-mysql -u sdgs_app -p'sdgs_app_pass' sdgs < sdgs_after_import_data.sql
 ```
 
 **Kenapa skrip SQL langsung, bukan "hapus baris `migrations` lalu `migrate` ulang"** (opsi
@@ -271,11 +282,14 @@ lain yang dipertimbangkan WO ini): migration `add_performance_indexes` yang menc
 `tb_news_ispublish_index` JUGA mengindeks `activities`/`community_services` (2 tabel
 pengembangan, TIDAK direset SIAP-IMPORT, indexnya SUDAH ada) — replay penuh migration itu
 GAGAL "Duplicate key name" pada keduanya (ditemukan LANGSUNG lewat uji replika sesi ini,
-bukan diasumsikan). `sdgs_after_import_existing.sql` mengurus FK `news_sdg_news_id_foreign`
-(dilepas-pasang ulang, pola sama migration aslinya, MySQL menolak MODIFY kolom berFK) dan
-idempoten penuh (aman dijalankan ulang / thd DB yang kebetulan sudah benar — diverifikasi 2x
-run berturut, tanpa error, tanpa FK/index dobel). Detail & bukti uji lengkap: komentar di
-kepala berkas `sdgs_after_import_existing.sql` dan laporan sesi WO-SEPT-DB-2.
+bukan diasumsikan). `sdgs_after_import_existing.sql` (perbaikan SKEMA — AUTO_INCREMENT
+`tb_news.news_id` + index `tb_news_ispublish_index`/`tb_statistic_date_index`, mengurus FK
+`news_sdg_news_id_foreign` dilepas-pasang ulang) dan `sdgs_after_import_data.sql` (perbaikan
+DATA — WO-SEPT-FIX-VIRA #3, FEEDBACK #48: 1 baris `tb_navbar` "Dashboard SDGs" yang hilang,
+satu-satunya temuan dari audit sistematis 15 tabel legacy) keduanya idempoten penuh (aman
+dijalankan ulang / thd DB yang kebetulan sudah benar — diverifikasi 2x run berturut tanpa
+error/duplikasi). Detail & bukti uji lengkap: komentar di kepala tiap berkas, laporan sesi
+WO-SEPT-DB-2 (skema) dan WO-SEPT-FIX-VIRA (data + audit lengkap 15 tabel).
 
 `php artisan migrate --force` dijalankan setelahnya sbg **bukti bersih** (bukan langkah yang
 menerapkan perbaikan — itu sudah selesai di atas) — harus keluar persis `Nothing to migrate.`
@@ -286,7 +300,7 @@ menerapkannya secara normal di sini juga.
 docker run --rm --network sdgs-center_sdgsnet \
   --entrypoint php \
   -v /tmp/sept-deploy/sdgs/.env:/var/www/html/.env:ro \
-  docker-registry.unand.ac.id:8888/sdgs-center:v2 \
+  docker-registry.unand.ac.id:8888/sdgs-center:v3 \
   artisan migrate --force
 ```
 
@@ -417,7 +431,7 @@ Pola identik §1–§5, tiga beda kunci:
    (bukan container `db`), TANPA `networks: sdgsnet` (bukan menumpang jaringan VM Dev).
 
 Langkah:
-1. `docker pull docker-registry.unand.ac.id:8888/sdgs-center:v2` +
+1. `docker pull docker-registry.unand.ac.id:8888/sdgs-center:v3` +
    `docker pull docker-registry.unand.ac.id:8888/global-unand:v2` (image sudah dipush Ardi
    di §3 — Eno TARIK, tidak perlu load tar manual kecuali registry produksi terpisah dari
    yang dipush Ardi, konfirmasi dulu).
