@@ -39,7 +39,7 @@ services:
     # di conf/default.conf).
 
   app-global:
-    image: docker-registry.unand.ac.id:8888/global-unand:v2
+    image: docker-registry.unand.ac.id:8888/global-unand:v3
     container_name: app-global
     restart: unless-stopped
     environment:
@@ -49,6 +49,10 @@ services:
       # di bawah (lihat catatan besar docker-compose.yml repo global-unand kenapa bukan
       # env_file bersama).
       DB_HOST: host.docker.internal
+      # WO-SEPT-API-VIRA: sub-inovasi & sub-kerjasama sekarang JUGA py koneksi kedua ke DB
+      # global (perbaikan Vira, GlobalNewsService menggantikan API eksternal mati) -- proses-
+      # lebar sama seperti DB_HOST di atas (server MySQL sama persis).
+      DB_GLOBAL_HOST: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

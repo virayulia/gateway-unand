@@ -1,11 +1,12 @@
 # RUNBOOK-DEPLOY-SEPTEMBER — satu siklus deploy trilogi September (WO-SEPT-DEPLOY)
 
-Menggabungkan hasil WO-SEPT-GLOBAL (`global-unand:v2`, 5 app 1 container), WO-SEPT-BERITA-2
+Menggabungkan hasil WO-SEPT-GLOBAL (`global-unand:v2`→`v3`, 5 app 1 container), WO-SEPT-BERITA-2
 (`sdgs-center:v2`→`v3`, baca berita dari DB global), WO-SEPT-DB (6 database siap-import),
-WO-SEPT-DB-2 (prosedur "DB sudah ada"), WO-SEPT-LAYER (layer image dipecah), dan
-WO-SEPT-FIX-VIRA (5 temuan produksi 8 Sep — target `sdgs-center:v3`) jadi **satu** siklus
-deploy. Gateway (`unand-gateway`) **TIDAK berubah** — tetap `:v1`, tidak perlu
-di-load/push/tag ulang di sini (sudah ada di VM sejak WO-GATEWAY).
+WO-SEPT-DB-2 (prosedur "DB sudah ada"), WO-SEPT-LAYER (layer image dipecah), WO-SEPT-FIX-VIRA
+(5 temuan produksi 8 Sep — target `sdgs-center:v3`), dan WO-SEPT-API-VIRA (11 Sep — perbaikan
+Vira sub-inovasi/sub-kerjasama, API eksternal mati → DB global langsung, target
+`global-unand:v3`) jadi **satu** siklus deploy. Gateway (`unand-gateway`) **TIDAK berubah** —
+tetap `:v1`, tidak perlu di-load/push/tag ulang di sini (sudah ada di VM sejak WO-GATEWAY).
 
 Dua audiens dokumen ini: **Bagian A** (§1–§5) untuk Ardi di **VM Dev demo (10.250.30.73)**;
 **Bagian B** (§6) untuk **Eno/DTI** di server produksi — instruksi terpisah, TANPA kredensial
@@ -34,7 +35,7 @@ literal (Eno pakai kredensialnya sendiri).
 
 | # | Berkas | Byte | Sumber (laptop dev) |
 |---|---|---:|---|
-| 1 | `global-unand-v2.tar` | 1.631.150.592 | `%TEMP%\global-unand-v2.tar` |
+| 1 | `global-unand-v3.tar` | 1.631.151.616 | `%TEMP%\global-unand-v3.tar` |
 | 2 | `sdgs-center-v3.tar` | 342.193.152 | `%TEMP%\sdgs-center-v3.tar` |
 | 3 | `sdgs_20260827_SIAP-IMPORT.sql.gz` | 143.796 | `Deployment\Perbaikan Deployment September\` |
 | 4 | `global_2024_20260827.sql.gz` | 18.217.584 | `Deployment\Perbaikan Deployment September\` |
@@ -64,6 +65,24 @@ dijalankan SETELAH `sdgs_after_import_existing.sql` (§4.4a). Memulihkan 1 baris
 publik pasca-penyegaran DB, temuan Vira). Audit sistematis 15 tabel legacy (data, bukan
 skema) tidak menemukan baris lain yang perlu dipulihkan — lihat komentar kepala berkas.
 
+**WO-SEPT-API-VIRA (11 Sep, susulan)**: `global-unand` naik ke `:v3` (#1, byte baru di atas) —
+perbaikan Vira mengganti API eksternal `berita-unand.mediatamaweb.co.id` (mati, 500) di
+sub-inovasi & sub-kerjasama dengan `GlobalNewsService` baca DB `global_2024` langsung (pola
+sama sdgs-center), difilter per kategori situs induk masing-masing ("Hilirisasi Riset"/"Kerja
+Sama"). **Env baru WAJIB**: `sub-inovasi.env` & `sub-kerjasama.env` (di `handover-sept/global/`
+dan `.env.example` template repo) bertambah `DB_GLOBAL_HOST/PORT/DATABASE/USERNAME/PASSWORD`
+(kredensial `global_app` yang SUDAH ADA di server, bukan akun baru) — compose §5 & Eno §6 JUGA
+bertambah `DB_GLOBAL_HOST` proses-lebar di `environment:` app-global (pola sama `DB_HOST`).
+**Bug tersembunyi ditemukan+diperbaiki saat smoke** (di luar isi perbaikan Vira, tapi
+memblokir hasil yang diminta WO): `sub-kerjasama/composer.json` py entri autoload `"files":
+["app/Helpers/tglindo.php"]` (helper `TglJam()`, dipakai tampilan tanggal berita) tersalah
+taruh di blok `autoload-dev` (hanya termuat kalau composer install TANPA `--no-dev`) alih-alih
+`autoload` biasa — image produksi kita SELALU pakai `--no-dev`, jadi helper itu TIDAK PERNAH
+termuat di sini (masker sebelumnya: request selalu keburu gagal di panggilan API mati SEBELUM
+sampai baris render tanggal). Dipindah ke blok yang benar. `sub-wcu` py gejala identik di
+`composer.json`-nya (belum diperbaiki — di luar cakupan WO ini, viewnya kebetulan tak memanggil
+helper itu sehingga tak termanifestasi sbg bug nyata saat ini).
+
 **WO-SEPT-DB-2 (4 Sep, susulan)**: `sdgs_after_import_existing.sql` (#10) BARU, WAJIB —
 database `sdgs` di VM demo DAN produksi Eno **SUDAH ADA** (migrations lengkap + puluhan tabel
 pengembangan berisi data nyata), BUKAN kosong seperti diasumsikan §4.4 versi sebelumnya.
@@ -82,7 +101,7 @@ $VM = "USER@10.250.30.73"   # <-- GANTI: user SSH Ardi di VM Dev
 ssh $VM "mkdir -p /tmp/sept-deploy/sdgs /tmp/sept-deploy/global"
 
 scp `
-  "$env:TEMP\global-unand-v2.tar" `
+  "$env:TEMP\global-unand-v3.tar" `
   "$env:TEMP\sdgs-center-v3.tar" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\sdgs_20260827_SIAP-IMPORT.sql.gz" `
   "C:\Users\asmul\Documents\Claude Projects\SDGs\Deployment\Perbaikan Deployment September\global_2024_20260827.sql.gz" `
@@ -116,7 +135,7 @@ terputus (terutama 2 tar besar, #1/#2).
 ```bash
 ssh $VM   # atau langsung di sesi VM yang sudah terbuka
 cd /tmp/sept-deploy
-ls -lh global-unand-v2.tar sdgs-center-v3.tar \
+ls -lh global-unand-v3.tar sdgs-center-v3.tar \
        sdgs_20260827_SIAP-IMPORT.sql.gz global_2024_20260827.sql.gz \
        wcu_20260902.sql.gz kerjasama_20260902.sql.gz alumni_20260902.sql.gz inovasi_20260902.sql.gz \
        seed_migrations_pre_alter.sql sdgs_after_import_existing.sql sdgs_after_import_data.sql \
@@ -142,23 +161,23 @@ Detail lengkap: `PUSH-REGISTRY-GLOBAL.md` bagian "Batas ukuran per-layer registr
 ```bash
 cd /tmp/sept-deploy
 
-docker load -i global-unand-v2.tar
+docker load -i global-unand-v3.tar
 docker load -i sdgs-center-v3.tar
 ```
 
 **Catatan tag — VERIFIKASI, jangan asumsikan simetris:** `sdgs-center-v3.tar` sudah berisi
-KEDUA tag registry (`:v2` DAN `:latest`, dibangun sekaligus 1 `docker build`) — cukup
-diverifikasi, TANPA `docker tag` tambahan. `global-unand-v2.tar` HANYA berisi tag bare
-`global-unand:v2` — WAJIB di-tag ulang ke nama registry dulu.
+KEDUA tag registry (`:v3` DAN `:latest`, dibangun sekaligus 1 `docker build`) — cukup
+diverifikasi, TANPA `docker tag` tambahan. `global-unand-v3.tar` HANYA berisi tag bare
+`global-unand:v3` (pola sama v2, lihat WO-SEPT-LAYER) — WAJIB di-tag ulang ke nama registry dulu.
 
 ```bash
-docker images docker-registry.unand.ac.id:8888/sdgs-center   # harus tampil v2 & latest, ID sama
-docker images global-unand                                    # cek image ID bare :v2
+docker images docker-registry.unand.ac.id:8888/sdgs-center   # harus tampil v3 & latest, ID sama
+docker images global-unand                                    # cek image ID bare :v3
 
-docker tag global-unand:v2 docker-registry.unand.ac.id:8888/global-unand:v2
-docker tag global-unand:v2 docker-registry.unand.ac.id:8888/global-unand:latest
+docker tag global-unand:v3 docker-registry.unand.ac.id:8888/global-unand:v3
+docker tag global-unand:v3 docker-registry.unand.ac.id:8888/global-unand:latest
 
-docker push docker-registry.unand.ac.id:8888/global-unand:v2
+docker push docker-registry.unand.ac.id:8888/global-unand:v3
 docker push docker-registry.unand.ac.id:8888/global-unand:latest
 docker push docker-registry.unand.ac.id:8888/sdgs-center:v3
 docker push docker-registry.unand.ac.id:8888/sdgs-center:latest
@@ -427,24 +446,33 @@ Pola identik §1–§5, tiga beda kunci:
    `sdgs/.env.example` dan `global/global.env.example` + `global/sub-{wcu,kerjasama,alumni,
    inovasi}.env.example` — SEMUA `APP_KEY` app induk/4 sub WAJIB nilai produksi LAMA
    (dipegang Eno/DTI), sdgs-center boleh generate baru (`php artisan key:generate --show`).
+   **WO-SEPT-API-VIRA**: `sub-inovasi.env.example`/`sub-kerjasama.env.example` sekarang JUGA
+   py blok `DB_GLOBAL_HOST/PORT/DATABASE/USERNAME/PASSWORD` (kredensial akun `global_app`
+   produksi Eno sendiri, BUKAN akun sama dgn demo) — WAJIB diisi, dipakai `GlobalNewsService`
+   kedua sub itu baca DB global langsung (pengganti API eksternal mati).
 3. **Compose**: `docker-compose.prod.yml` (bukan `.demo.yml`) — `host.docker.internal`
    (bukan container `db`), TANPA `networks: sdgsnet` (bukan menumpang jaringan VM Dev).
+   `environment:` app-global sudah py `DB_GLOBAL_HOST: host.docker.internal` proses-lebar
+   (tak perlu diisi manual, sudah di compose).
 
 Langkah:
 1. `docker pull docker-registry.unand.ac.id:8888/sdgs-center:v3` +
-   `docker pull docker-registry.unand.ac.id:8888/global-unand:v2` (image sudah dipush Ardi
+   `docker pull docker-registry.unand.ac.id:8888/global-unand:v3` (image sudah dipush Ardi
    di §3 — Eno TARIK, tidak perlu load tar manual kecuali registry produksi terpisah dari
    yang dipush Ardi, konfirmasi dulu).
 2. **BACKUP DULU** `sdgs` & database global produksi (mysqldump, pola sama §4.1) sebelum
    menyentuh apa pun.
 3. **GRANT SELECT** user sdgs produksi pada database global produksi (pola sama §4.2, ganti
-   nama user/DB sesuai skema produksi DTI).
+   nama user/DB sesuai skema produksi DTI). **WO-SEPT-API-VIRA**: akun `global_app` produksi
+   yang dipakai sub-inovasi/sub-kerjasama (langkah 2 di atas) BUTUH grant yang SAMA
+   (SELECT saja, read-only) — satu akun, dipakai 3 aplikasi (sdgs-center + 2 sub ini).
 4. Import 6 dump (pola sama §4.3–§4.4). **`sdgs` produksi HAMPIR PASTI "DB sudah ada"**
    (§4.4a) — cek dulu (`SELECT COUNT(*) FROM sdgs.migrations` thd kredensial produksi Eno
-   sendiri): kalau > 0, pakai §4.4a (SIAP-IMPORT →
-   `sdgs_after_import_existing.sql`, **BUKAN** `seed_migrations_pre_alter.sql` — berkas itu
+   sendiri): kalau > 0, pakai §4.4a — urutan LENGKAP: SIAP-IMPORT →
+   `sdgs_after_import_existing.sql` → `sdgs_after_import_data.sql` (WO-SEPT-FIX-VIRA, WAJIB,
+   memulihkan menu "Dashboard SDGs") — **BUKAN** `seed_migrations_pre_alter.sql` — berkas itu
    §4.4b, cadangan DB-kosong yang kemungkinan besar TIDAK berlaku di server produksi yang
-   sudah lama jalan). `php artisan migrate --force` via `docker run --rm` sekali-pakai
+   sudah lama jalan. `php artisan migrate --force` via `docker run --rm` sekali-pakai
    (**BUKAN** docker exec ke container yang sedang jalan) baik §4.4a (bukti bersih, harus
    `Nothing to migrate.`) maupun §4.4b (menerapkan migration sungguhan).
 5. Taruh `docker-compose.prod.yml` + `sdgs/.env` + `global/*.env` (5 berkas, APP_KEY produksi

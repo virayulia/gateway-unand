@@ -42,7 +42,7 @@ services:
       - sdgs-assets-data-demo:/var/www/html/public/assets
 
   app-global:
-    image: docker-registry.unand.ac.id:8888/global-unand:v2
+    image: docker-registry.unand.ac.id:8888/global-unand:v3
     container_name: app-global-demo
     restart: unless-stopped
     environment:
@@ -51,6 +51,10 @@ services:
       # (DB_DATABASE/APP_KEY/APP_URL) TIDAK di sini -- itu dari 5 .env bind-mount terpisah
       # di bawah.
       DB_HOST: db
+      # WO-SEPT-API-VIRA: sub-inovasi & sub-kerjasama sekarang JUGA py koneksi kedua ke DB
+      # global (perbaikan Vira, GlobalNewsService menggantikan API eksternal mati) -- proses-
+      # lebar sama seperti DB_HOST di atas (container MySQL demo sama persis).
+      DB_GLOBAL_HOST: db
     networks:
       - sdgsnet
     volumes:
